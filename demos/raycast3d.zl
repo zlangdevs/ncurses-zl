@@ -1,0 +1,177 @@
+use ncurses
+use std.math
+
+fun mapCell(x: i32, y: i32) >> i32 {
+    if (x < 0 || x >= 16 || y < 0 || y >= 16) {
+        return 1;
+    }
+    if (x == 0 || y == 0 || x == 15 || y == 15) {
+        return 1;
+    }
+    if (x == 4 && y > 2 && y < 13) {
+        return 1;
+    }
+    if (y == 6 && x > 5 && x < 14) {
+        return 1;
+    }
+    if (x == 10 && y > 7 && y < 15) {
+        return 1;
+    }
+    if (y == 11 && x > 1 && x < 8) {
+        return 1;
+    }
+    return 0;
+}
+
+fun shadeWall(dist: f64) >> i32 {
+    if (dist <= 2.0) {
+        return 35;
+    }
+    if (dist <= 4.0) {
+        return 88;
+    }
+    if (dist <= 6.0) {
+        return 120;
+    }
+    if (dist <= 8.0) {
+        return 46;
+    }
+    return 32;
+}
+
+fun shadeFloor(t: f64) >> i32 {
+    if (t < 0.25) {
+        return 35;
+    }
+    if (t < 0.5) {
+        return 120;
+    }
+    if (t < 0.75) {
+        return 46;
+    }
+    if (t < 0.9) {
+        return 45;
+    }
+    return 32;
+}
+
+fun main() >> i32 {
+    ptr<_win_st> screen = initscr();
+    if (screen == null) {
+        return 1;
+    }
+
+    cbreak();
+    noecho();
+    keypad(screen, true);
+    nodelay(screen, false);
+    timeout(16);
+    curs_set(0);
+
+    i32 screen_w = 100;
+    i32 screen_h = 34;
+
+    f64 player_x = 8.0;
+    f64 player_y = 8.0;
+    f64 player_a = 0.0;
+
+    f64 fov = PI / 3.0;
+    f64 depth = 16.0;
+
+    i32 running = 1;
+    for (running == 1) {
+        i32 key = getch();
+        if (key == 113 || key == 81) {
+            running = 0;
+        }
+
+        if (key == 97 || key == KEY_LEFT) {
+            player_a -= 0.09;
+        }
+        if (key == 100 || key == KEY_RIGHT) {
+            player_a += 0.09;
+        }
+
+        f64 move_step = 0.20;
+        if (key == 119 || key == KEY_UP) {
+            f64 nx = player_x + cos(player_a) * move_step;
+            f64 ny = player_y + sin(player_a) * move_step;
+            if (mapCell(nx as i32, ny as i32) == 0) {
+                player_x = nx;
+                player_y = ny;
+            }
+        }
+        if (key == 115 || key == KEY_DOWN) {
+            f64 nx2 = player_x - cos(player_a) * move_step;
+            f64 ny2 = player_y - sin(player_a) * move_step;
+            if (mapCell(nx2 as i32, ny2 as i32) == 0) {
+                player_x = nx2;
+                player_y = ny2;
+            }
+        }
+
+        clear();
+
+        i32 x = 0;
+        for (x < screen_w) {
+            f64 ray_angle = (player_a - fov / 2.0) + ((x as f64) / (screen_w as f64)) * fov;
+            f64 ray_dx = cos(ray_angle);
+            f64 ray_dy = sin(ray_angle);
+
+            f64 dist = 0.0;
+            i32 hit = 0;
+            for (hit == 0 && dist < depth) {
+                dist += 0.05;
+                i32 test_x = (player_x + ray_dx * dist) as i32;
+                i32 test_y = (player_y + ray_dy * dist) as i32;
+                if (mapCell(test_x, test_y) == 1) {
+                    hit = 1;
+                }
+            }
+
+            if (dist < 0.05) {
+                dist = 0.05;
+            }
+
+            i32 ceiling = ((screen_h as f64) / 2.0 - (screen_h as f64) / dist) as i32;
+            i32 floor_line = screen_h - ceiling;
+
+            i32 y = 0;
+            for (y < screen_h) {
+                if (y <= ceiling) {
+                    mvaddch(y, x, 32);
+                } else if (y > ceiling && y <= floor_line) {
+                    mvaddch(y, x, shadeWall(dist));
+                } else {
+                    f64 b = 1.0 - (((y as f64) - (screen_h as f64) / 2.0) / ((screen_h as f64) / 2.0));
+                    mvaddch(y, x, shadeFloor(b));
+                }
+                y += 1;
+            }
+
+            x += 1;
+        }
+
+        i32 my = 0;
+        for (my < 16) {
+            i32 mx = 0;
+            for (mx < 16) {
+                if (mapCell(mx, my) == 1) {
+                    mvaddch(my, screen_w - 18 + mx, 35);
+                } else {
+                    mvaddch(my, screen_w - 18 + mx, 46);
+                }
+                mx += 1;
+            }
+            my += 1;
+        }
+
+        mvaddch(player_y as i32, screen_w - 18 + (player_x as i32), 64);
+        mvaddstr(screen_h - 2, 1, "W/S move, A/D turn, arrows too, Q quit");
+        refresh();
+    }
+
+    timeout(-1);
+    endwin();
+    return 0;
+}

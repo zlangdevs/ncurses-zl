@@ -1,0 +1,97 @@
+use ncurses
+
+fun nextRand(state: u32) >> u32 {
+    return state * 1664525 + 1013904223;
+}
+
+fun main() >> i32 {
+    ptr<_win_st> screen = initscr();
+    if (screen == null) {
+        return 1;
+    }
+
+    cbreak();
+    noecho();
+    keypad(screen, true);
+    nodelay(screen, false);
+    timeout(25);
+    curs_set(0);
+
+    i32 w = 100;
+    i32 h = 34;
+
+    i32 ship_x = 50;
+    i32 ship_y = 30;
+
+    i32 max_stars = 80;
+    arr<i32, 128> sx;
+    arr<i32, 128> sy;
+    arr<i32, 128> sv;
+
+    u32 rng = 1234567;
+    i32 i = 0;
+    for (i < max_stars) {
+        rng = nextRand(rng);
+        sx[i] = (rng % (w as u32 - 2)) as i32 + 1;
+        rng = nextRand(rng);
+        sy[i] = (rng % (h as u32 - 4)) as i32 + 1;
+        rng = nextRand(rng);
+        sv[i] = ((rng % 3) as i32) + 1;
+        i += 1;
+    }
+
+    i32 running = 1;
+    i32 frame = 0;
+    for (running == 1) {
+        i32 key = getch();
+        if (key == 113 || key == 81) {
+            running = 0;
+        }
+
+        if ((key == KEY_LEFT || key == 97 || key == 104) && ship_x > 2) {
+            ship_x -= 1;
+        }
+        if ((key == KEY_RIGHT || key == 100 || key == 108) && ship_x < w - 3) {
+            ship_x += 1;
+        }
+
+        clear();
+        mvaddstr(0, 1, "Starfield 2D");
+        mvaddstr(1, 1, "Left/Right or A/D, Q quit");
+
+        frame += 1;
+        i = 0;
+        for (i < max_stars) {
+            if (frame % (5 - sv[i]) == 0) {
+                sy[i] += sv[i];
+            }
+            if (sy[i] >= h - 2) {
+                rng = nextRand(rng);
+                sx[i] = (rng % (w as u32 - 2)) as i32 + 1;
+                sy[i] = 2;
+                rng = nextRand(rng);
+                sv[i] = ((rng % 3) as i32) + 1;
+            }
+
+            if (sv[i] == 1) {
+                mvaddch(sy[i], sx[i], 46);
+            } else if (sv[i] == 2) {
+                mvaddch(sy[i], sx[i], 43);
+            } else {
+                mvaddch(sy[i], sx[i], 42);
+            }
+            i += 1;
+        }
+
+        mvaddch(ship_y, ship_x, 94);
+        mvaddch(ship_y + 1, ship_x - 1, 47);
+        mvaddch(ship_y + 1, ship_x, 124);
+        mvaddch(ship_y + 1, ship_x + 1, 92);
+
+        refresh();
+    }
+
+    timeout(-1);
+    endwin();
+    return 0;
+}

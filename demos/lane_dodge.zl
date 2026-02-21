@@ -1,0 +1,130 @@
+use ncurses
+
+fun laneToX(lane: i32) >> i32 {
+    if (lane == 0) {
+        return 6;
+    }
+    if (lane == 1) {
+        return 13;
+    }
+    if (lane == 2) {
+        return 20;
+    }
+    if (lane == 3) {
+        return 27;
+    }
+    return 34;
+}
+
+fun main() >> i32 {
+    ptr<_win_st> screen = initscr();
+    if (screen == null) {
+        return 1;
+    }
+
+    cbreak();
+    noecho();
+    keypad(screen, true);
+    nodelay(screen, false);
+    timeout(60);
+    curs_set(0);
+
+    i32 top_y = 3;
+    i32 bottom_y = 20;
+    i32 left_x = 3;
+    i32 right_x = 37;
+
+    i32 player_lane = 2;
+    i32 player_y = 20;
+
+    i32 rock1_lane = 0;
+    i32 rock1_y = 3;
+    i32 rock2_lane = 2;
+    i32 rock2_y = 8;
+    i32 rock3_lane = 4;
+    i32 rock3_y = 13;
+
+    i32 tick = 0;
+    i32 running = 1;
+    for (running == 1) {
+        i32 key = getch();
+        if (key == 113 || key == 81) {
+            running = 0;
+        }
+
+        if ((key == KEY_LEFT || key == 104 || key == 97) && player_lane > 0) {
+            player_lane -= 1;
+        }
+        if ((key == KEY_RIGHT || key == 108 || key == 100) && player_lane < 4) {
+            player_lane += 1;
+        }
+
+        tick += 1;
+
+        if (tick % 3 == 0) {
+            rock1_y += 1;
+            rock2_y += 1;
+            rock3_y += 1;
+        }
+
+        if (rock1_y > bottom_y) {
+            rock1_y = top_y;
+            rock1_lane = (rock1_lane + 2) % 5;
+        }
+        if (rock2_y > bottom_y) {
+            rock2_y = top_y;
+            rock2_lane = (rock2_lane + 3) % 5;
+        }
+        if (rock3_y > bottom_y) {
+            rock3_y = top_y;
+            rock3_lane = (rock3_lane + 4) % 5;
+        }
+
+        if ((rock1_y == player_y && rock1_lane == player_lane) ||
+            (rock2_y == player_y && rock2_lane == player_lane) ||
+            (rock3_y == player_y && rock3_lane == player_lane))
+        {
+            clear();
+            mvaddstr(9, 11, "Game Over");
+            mvaddstr(10, 7, "Press q to quit");
+            refresh();
+            timeout(-1);
+            for (true) {
+                i32 wait_key = getch();
+                if (wait_key == 113 || wait_key == 81) {
+                    break;
+                }
+            }
+            break;
+        }
+
+        clear();
+        mvaddstr(0, 1, "Lane Dodge");
+        mvaddstr(1, 1, "Arrows or A/D move, Q quits");
+
+        i32 i = 0;
+        for (i <= right_x) {
+            if (i >= left_x) {
+                mvaddch(top_y - 1, i, 45);
+                mvaddch(bottom_y + 1, i, 45);
+            }
+            i += 1;
+        }
+
+        i32 y = top_y;
+        for (y <= bottom_y) {
+            mvaddch(y, left_x - 1, 124);
+            mvaddch(y, right_x + 1, 124);
+            y += 1;
+        }
+
+        mvaddch(player_y, laneToX(player_lane), 64);
+        mvaddch(rock1_y, laneToX(rock1_lane), 42);
+        mvaddch(rock2_y, laneToX(rock2_lane), 42);
+        mvaddch(rock3_y, laneToX(rock3_lane), 42);
+        refresh();
+    }
+
+    endwin();
+    return 0;
+}
